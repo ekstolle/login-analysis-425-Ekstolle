@@ -53,3 +53,125 @@ For d: only usernames found in `employee_data.csv` are counted (inner join). Tho
 | Sunday | 22,234 | 1.72% |
 
 ![Login attempts by day of week](charts/logins_by_day_of_week.png)
+
+## Part 3 — Login exceptions
+
+### Logins per employee
+
+`employee_logins.csv`: **1,474 rows** (one per employee in `employee_data.csv`; 1,003 of them have no login attempts at all, shown as 0).
+
+### Failure rate by username (top 15)
+
+Every username in the log (472), employee or not. Median failure rate across all usernames: 18.69%.
+
+| UserName | TotalAttempts | FailedAttempts | FailureRate | IsEmployee |
+|---|---|---|---|---|
+| Admin | 1,277 | 1,277 | 100.00% | No |
+| EJeanneau51 | 10,526 | 8,630 | 81.99% | Yes |
+| ABragger43 | 2,504 | 1,429 | 57.07% | Yes |
+| LEvennett22 | 1,473 | 786 | 53.36% | Yes |
+| MVedeniktov67 | 2,569 | 1,218 | 47.41% | Yes |
+| GDunstone64 | 2,580 | 1,215 | 47.09% | Yes |
+| MCowdray63 | 1,239 | 570 | 46.00% | Yes |
+| EMaclaine19 | 2,235 | 1,008 | 45.10% | Yes |
+| SSpeariett40 | 1,320 | 580 | 43.94% | Yes |
+| EDoveston85 | 4,220 | 1,748 | 41.42% | Yes |
+| JGuerra86 | 2,266 | 928 | 40.95% | Yes |
+| WDeller12 | 1,643 | 654 | 39.81% | Yes |
+| ZGirodias96 | 2,090 | 816 | 39.04% | Yes |
+| LMaylor89 | 1,356 | 510 | 37.61% | Yes |
+| MForrestor62 | 1,161 | 427 | 36.78% | Yes |
+
+![Top 15 usernames by login failure rate](charts/username_failure_rates.png)
+
+### Logins after termination (login Date at least 1 day after EndDate)
+
+**4,595 logins** by **5 former employees**. The full list (LogEntry, EmployeeName, EndDate, LoginDate, LoginSuccess, sorted by LogEntry) is in `post_termination_logins.csv`; summary by employee:
+
+| EmployeeName | EndDate | Logins | Successful | FirstLogin | LastLogin |
+|---|---|---|---|---|---|
+| Kameko Mathwen | 2013-09-14 | 3,255 | 2,289 | 2022-05-02 | 2022-11-30 |
+| Bancroft Aldington | 2022-10-04 | 458 | 379 | 2022-10-05 | 2022-11-29 |
+| Dennie Olech | 2022-09-28 | 440 | 409 | 2022-09-29 | 2022-11-30 |
+| Hugues MacMenamin | 2022-11-18 | 319 | 239 | 2022-11-21 | 2022-11-30 |
+| Richard Giannoni | 2022-11-22 | 123 | 97 | 2022-11-23 | 2022-11-30 |
+
+First 10 rows of the full list:
+
+| LogEntry | EmployeeName | EndDate | LoginDate | LoginSuccess |
+|---|---|---|---|---|
+| 5046603 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
+| 5046729 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5046733 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5046741 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
+| 5047269 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5047279 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5047291 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+| 5047297 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
+| 5047319 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Success |
+| 5047833 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | Failure |
+
+### Inactive accounts (not terminated, last login 30+ days before 2022-12-01)
+
+**2 employees.**
+
+| UserName | LastLoginDate | TimeToLogin |
+|---|---|---|
+| AFilon70 | 2022-08-16 | 107 |
+| EJeanneau51 | 2022-10-17 | 45 |
+
+### Login attempts with no matching employee username
+
+| Measure | Value |
+|---|---|
+| Attempts | 1,277 |
+| Successful | 0 |
+| Failed | 1,277 |
+| Usernames involved | `Admin` |
+
+Failed attempts by country:
+
+| Country | FailedAttempts |
+|---|---|
+| China | 220 |
+| Canada | 168 |
+| Germany | 159 |
+| United Kingdom | 96 |
+| Taiwan | 63 |
+| Australia | 56 |
+| Hong Kong S.A.R. | 55 |
+| South Korea | 51 |
+| Netherlands | 42 |
+| Italy | 40 |
+| India | 39 |
+| Japan | 32 |
+| Belgium | 31 |
+| Colombia | 21 |
+| Switzerland | 20 |
+| Israel | 18 |
+| Mexico | 17 |
+| Spain | 16 |
+| Turkey | 13 |
+| Thailand | 13 |
+| Sweden | 10 |
+| France | 9 |
+| New Zealand | 9 |
+| Austria | 8 |
+| Finland | 6 |
+| Russia | 6 |
+| Greece | 5 |
+| Malaysia | 5 |
+| Trinidad and Tobago | 5 |
+| Kenya | 5 |
+| Norway | 5 |
+| Brazil | 5 |
+| Czechia | 4 |
+| Costa Rica | 4 |
+| Guatemala | 4 |
+| Bahamas | 4 |
+| Ireland | 4 |
+| Uruguay | 4 |
+| Chile | 2 |
+| Vietnam | 1 |
+| Denmark | 1 |
+| Philippines | 1 |
