@@ -10,13 +10,13 @@ This file is entirely yours — `bot.py` never reads or writes it. `FACTS.md`, t
 
 ## Part 3 — The failure-rate list
 
-[What did you notice at the very top of the username failure-rate ranking, and why is it suspicious?]
+The top username is `Admin`, which failed on every one of its 1,277 attempts and doesn't belong to any employee. Admin is a generic, high-privilege account name that attackers guess first, and the attempts came from dozens of countries, which looks like an outside password-guessing attack rather than a forgetful employee. Second is `EJeanneau51` at 82% failures over more than 10,000 attempts, far above the 19% median, which suggests someone repeatedly guessing that employee's password.
 
-**Post-termination logins:** [A sentence or two describing what you found.]
+**Post-termination logins:** 4,595 logins came from 5 people after their termination dates, most of them successful. Kameko Mathwen was terminated in 2013 but logged in 3,255 times in 2022. The other four left between late September and November 2022 and kept logging in afterwards.
 
-**Inactive accounts (30+ days, not terminated):** [A sentence or two describing what you found.]
+**Inactive accounts (30+ days, not terminated):** Two current employees haven't logged in for 30+ days as of December 1, 2022: AFilon70 (107 days, last login 2022-08-16) and EJeanneau51 (45 days, last login 2022-10-17).
 
-**Non-employee logins:** [A sentence or two describing what you found.]
+**Non-employee logins:** 1,277 attempts used a username not in the employee file. All were by `Admin`, none succeeded, and they came from 42 countries, led by China (220), Canada (168), Germany (159) and the United Kingdom (96).
 
 ## Part 4 — Who deleted the records
 
