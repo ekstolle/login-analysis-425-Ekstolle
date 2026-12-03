@@ -175,3 +175,70 @@ Failed attempts by country:
 | Vietnam | 1 |
 | Denmark | 1 |
 | Philippines | 1 |
+
+## Part 4 — Data integrity
+
+**439 LogEntry numbers are missing** between 5042020 and 6334638 (full list in `missing_log_entries.csv`). They fall in 418 separate gaps, all on 13 dates.
+
+### When the records went missing
+
+Times are the surviving records on either side of the first and last gap that day.
+
+| Date | Gaps | MissingEntries | FirstGapAfter | LastGapBefore |
+|---|---|---|---|---|
+| 2022-05-28 | 34 | 36 | 11:59:03 | 20:33:43 |
+| 2022-05-30 | 1 | 1 | 15:06:30 | 15:13:53 |
+| 2022-05-31 | 19 | 20 | 11:52:16 | 15:16:41 |
+| 2022-06-01 | 53 | 56 | 11:50:34 | 23:50:56 |
+| 2022-06-02 | 32 | 32 | 11:52:09 | 18:53:08 |
+| 2022-06-07 | 31 | 32 | 11:54:44 | 19:00:32 |
+| 2022-08-02 | 24 | 24 | 11:49:19 | 17:14:01 |
+| 2022-08-03 | 42 | 44 | 11:58:49 | 21:30:37 |
+| 2022-08-04 | 58 | 63 | 11:51:15 | 23:48:33 |
+| 2022-08-05 | 11 | 12 | 11:57:09 | 13:44:10 |
+| 2022-08-06 | 15 | 16 | 11:56:52 | 15:04:59 |
+| 2022-08-08 | 57 | 59 | 11:57:48 | 2022-08-09 05:49:22 |
+| 2022-08-09 | 41 | 44 | 11:49:52 | 20:59:38 |
+
+### Who was active when records went missing
+
+Usernames ranked by how many of the 13 gap dates they made any login attempt on, then by how many of those dates they had a successful login in the 30 minutes before that day's first gap. Top 10:
+
+| UserName | GapDatesActive | DatesLoggedInWithin30MinBeforeFirstGap | EmployeeName | EndDate |
+|---|---|---|---|---|
+| ABovaird72 | 13 | 13 | Alena Bovaird |  |
+| CLidbetter84 | 12 | 12 | Cchaddie Lidbetter |  |
+| AAkett29 | 12 | 11 | Arnuad Akett |  |
+| CLedley24 | 12 | 11 | Cam Ledley |  |
+| HHusby56 | 12 | 11 | Herbert Husby |  |
+| SCraigmyle23 | 12 | 11 | Shelley Craigmyle |  |
+| CStanett70 | 12 | 10 | Cassondra Stanett |  |
+| GTrouel79 | 12 | 10 | Glendon Trouel |  |
+| ETupman99 | 12 | 9 | Early Tupman |  |
+| LMeers5 | 12 | 9 | Liva Meers |  |
+
+Usernames active on all 13 gap dates: **1**.
+
+### The single gap on 2022-05-30
+
+164 attempts were logged that day. Attempts from one hour before the gap up to the record after it:
+
+| LogEntry | UserName | LoginTime | LoginSuccess | State |
+|---|---|---|---|---|
+| 5214697 | AFullicks10 | 14:07:17 | Failure | Illinois |
+| 5214698 | GDaingerfield7 | 14:07:35 | Success | Illinois |
+| 5214699 | GFancourt97 | 14:26:00 | Success | Minnesota |
+| 5214700 | CTaggerty60 | 14:26:16 | Success | Utah |
+| 5214701 | RMathieu95 | 14:31:41 | Success | Illinois |
+| 5214702 | BBeevors85 | 14:33:40 | Success | Illinois |
+| 5214703 | GThirkettle13 | 14:37:16 | Failure | Illinois |
+| 5214704 | ABovaird72 | 14:38:17 | Success | Illinois |
+| 5214705 | CLidbetter84 | 14:41:44 | Success | Illinois |
+| 5214706 | DElson29 | 14:41:50 | Success | Illinois |
+| 5214707 | LSier16 | 14:42:42 | Success | Illinois |
+| 5214708 | MFlescher99 | 14:47:52 | Failure | Illinois |
+| 5214709 | CNutley17 | 14:52:58 | Success | Illinois |
+| 5214710 | SBenito53 | 14:53:34 | Success | Illinois |
+| 5214711 | RGiannoni72 | 15:03:03 | Success | Utah |
+| 5214712 | DCristoferi98 | 15:06:30 | Success | Illinois |
+| 5214714 | LMeers5 | 15:13:53 | Success | Illinois |

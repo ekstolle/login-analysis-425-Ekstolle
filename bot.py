@@ -393,6 +393,133 @@ def section_part3(logins: pd.DataFrame, employees: pd.DataFrame) -> list[str]:
     return lines
 
 
+def missing_log_entries(logins: pd.DataFrame) -> pd.DataFrame:
+    """Every LogEntry number between the lowest and highest that is not in the log."""
+    present = logins["LogEntry"]
+    expected = pd.RangeIndex(present.min(), present.max() + 1)
+    missing = expected.difference(pd.Index(present))
+    return pd.DataFrame({"MissingLogEntry": missing}).sort_values("MissingLogEntry")
+
+
+def deletion_gaps(logins: pd.DataFrame) -> pd.DataFrame:
+    """One row per gap: the surviving records just before and just after it.
+
+    Missing records have no date of their own, so a gap is dated by its neighbors.
+    """
+    ordered = logins.sort_values("LogEntry").reset_index(drop=True)
+    step = ordered["LogEntry"].diff()
+    after_idx = ordered.index[step > 1]
+    before = ordered.loc[after_idx - 1].reset_index(drop=True)
+    after = ordered.loc[after_idx].reset_index(drop=True)
+    return pd.DataFrame({
+        "Date": before["Date"],
+        "BeforeTimestamp": before["Timestamp"],
+        "AfterTimestamp": after["Timestamp"],
+        "MissingCount": (after["LogEntry"] - before["LogEntry"] - 1).astype(int),
+    })
+
+
+def section_part4(logins: pd.DataFrame, employees: pd.DataFrame) -> list[str]:
+    """Part 4: missing LogEntry numbers and who was active when records disappeared."""
+    missing = missing_log_entries(logins)
+    missing.to_csv(ROOT / "missing_log_entries.csv", index=False)
+    gaps = deletion_gaps(logins)
+
+    # When did the deletions happen?
+    by_date = (
+        gaps.groupby("Date")
+        .agg(Gaps=("MissingCount", "size"), MissingEntries=("MissingCount", "sum"),
+             FirstGapAfter=("BeforeTimestamp", "min"), LastGapBefore=("AfterTimestamp", "max"))
+        .reset_index()
+    )
+    by_date["FirstGapAfter"] = by_date["FirstGapAfter"].dt.strftime("%H:%M:%S")
+    # Show the date too when the last gap's next surviving record falls after midnight.
+    by_date["LastGapBefore"] = [
+        f"{ts:%H:%M:%S}" if ts.normalize() == d else f"{ts:%Y-%m-%d %H:%M:%S}"
+        for ts, d in zip(by_date["LastGapBefore"], by_date["Date"])
+    ]
+    gap_dates = by_date["Date"]
+    n_dates = len(gap_dates)
+
+    # Test 1: who logged at least one attempt on every date that has a gap?
+    on_gap_days = logins[logins["Date"].isin(gap_dates)]
+    days_present = on_gap_days.groupby("UserName")["Date"].nunique().rename("GapDatesActive")
+
+    # Test 2: who had a successful login in the 30 minutes before the first gap of each date?
+    #   (Someone deleting records has to be logged in first.)
+    first_gap = gaps.groupby("Date")["BeforeTimestamp"].min()
+    window = pd.Timedelta(minutes=30)
+    hits = {}
+    for date, start in first_gap.items():
+        in_window = logins[
+            (logins["Timestamp"] >= start - window)
+            & (logins["Timestamp"] <= start)
+            & (logins["LoginSuccess"] == "Success")
+        ]
+        for user in in_window["UserName"].unique():
+            hits[user] = hits.get(user, 0) + 1
+    before_first_gap = pd.Series(hits, name="DatesLoggedInWithin30MinBeforeFirstGap", dtype=int)
+
+    suspects = (
+        pd.concat([days_present, before_first_gap], axis=1)
+        .fillna(0).astype(int)
+        .rename_axis("UserName").reset_index()
+        .sort_values(["GapDatesActive", "DatesLoggedInWithin30MinBeforeFirstGap", "UserName"],
+                     ascending=[False, False, True])
+    )
+    suspects = suspects.merge(
+        with_employee_name(employees)[["UserName", "EmployeeName", "EndDate"]],
+        on="UserName", how="left",  # keep non-employee usernames; their name stays blank
+    )
+
+    # Only one gap on May 30: who logged in just before it?
+    single_gap_days = by_date[by_date["Gaps"] == 1]["Date"]
+
+    lines = [
+        "## Part 4 — Data integrity",
+        "",
+        f"**{len(missing):,} LogEntry numbers are missing** between "
+        f"{logins['LogEntry'].min()} and {logins['LogEntry'].max()} "
+        f"(full list in `missing_log_entries.csv`). They fall in {len(gaps):,} separate gaps, "
+        f"all on {n_dates} dates.",
+        "",
+        "### When the records went missing",
+        "",
+        "Times are the surviving records on either side of the first and last gap that day.",
+        "",
+        *md_table(by_date),
+        "",
+        "### Who was active when records went missing",
+        "",
+        f"Usernames ranked by how many of the {n_dates} gap dates they made any login attempt on, "
+        "then by how many of those dates they had a successful login in the 30 minutes before "
+        "that day's first gap. Top 10:",
+        "",
+        *md_table(suspects.head(10)),
+        "",
+        f"Usernames active on all {n_dates} gap dates: "
+        f"**{(suspects['GapDatesActive'] == n_dates).sum()}**.",
+        "",
+    ]
+    for date in single_gap_days:
+        gap = gaps[gaps["Date"] == date].iloc[0]
+        nearby = logins[
+            (logins["Timestamp"] >= gap["BeforeTimestamp"] - pd.Timedelta(hours=1))
+            & (logins["Timestamp"] <= gap["AfterTimestamp"])
+        ].sort_values("LogEntry")
+        lines += [
+            f"### The single gap on {date:%Y-%m-%d}",
+            "",
+            f"{len(logins[logins['Date'] == date]):,} attempts were logged that day. "
+            "Attempts from one hour before the gap up to the record after it:",
+            "",
+            *md_table(nearby[["LogEntry", "UserName", "LoginTime", "LoginSuccess", "State"]]
+                      .astype({"LogEntry": str})),
+            "",
+        ]
+    return lines
+
+
 def main() -> None:
     logins = load_logins()
     employees = load_employees()
@@ -408,6 +535,7 @@ def main() -> None:
     lines += section_data_overview(logins, employees)
     lines += section_login_summary(logins, employees)
     lines += section_part3(logins, employees)
+    lines += section_part4(logins, employees)
 
     FACTS.write_text("\n".join(lines))
     print(f"Wrote {FACTS}")
