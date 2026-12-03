@@ -32,7 +32,7 @@ The agent's take:
 
 Your baseline/expectation and what the bot found:
 
-[What did you expect, and what did the bot compute?]
+I expected far fewer logins than a normal working day because the company is closed. My baseline is the average number of attempts on the same weekday in the 4 weeks before and 4 weeks after each holiday (Thanksgiving only has the 4 weeks before, because the log ends November 30), which controls for the weekday/weekend pattern from Part 2. Memorial Day (164 attempts vs. a baseline of 8,222), Labor Day (169 vs. 7,943) and Thanksgiving (180 vs. 8,453) each came in at about 2% of the baseline, from roughly 115–125 US users with normal failure rates. Independence Day did not: it had 8,533 attempts, 104% of its 8,218 baseline, with a 99% failure rate. 8,445 of those attempts were against the single username EJeanneau51 and 8,444 came from North Korea; only 89 came from the United States, in line with the other holidays. That looks like a password-guessing attack on one account, timed for a day when no one was working, and it explains EJeanneau51's 82% failure rate in Part 3.
 
 The agent's take:
 - Agent's answer: [paste it]
