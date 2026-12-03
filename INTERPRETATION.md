@@ -1,12 +1,12 @@
 # Findings and Interpretation
 
-**Course/NetID:** [fill in, e.g. "ACC 625, jsmith22"]
+**Course/NetID:** ACC 425, ekstolle
 
 This file is entirely yours — `bot.py` never reads or writes it. `FACTS.md`, the CSVs, and the charts are the computed half of this lab; this file is the judgment half. Replace every bracketed placeholder below with your actual answer. A few sentences per item is normally enough.
 
 ## Part 2 — Logins by day of week
 
-[Does the day-of-week pattern make sense? Does the chart make anything easier to see than the numbers alone?]
+The pattern makes sense for an office workforce: weekdays are steady at roughly 230,000–250,000 attempts each, while Saturday drops to about 60,000 and Sunday to about 22,000. That fits a normal Monday–Friday schedule with some weekend work, and Saturday being nearly three times Sunday suggests some staff work Saturdays. The chart makes the weekday/weekend cliff obvious at a glance and shows the five weekdays are about level. In the table, small differences like Tuesday vs. Thursday look more meaningful than they are.
 
 ## Part 3 — The failure-rate list
 
