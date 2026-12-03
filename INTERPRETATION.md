@@ -22,7 +22,7 @@ The top username is `Admin`, which failed on every one of its 1,277 attempts and
 
 Your candidate and one-sentence reasoning:
 
-[Your answer and reasoning.]
+**Candidate:** ABovaird72 (Alena Bovaird) — she is the only one of 472 usernames active on all 13 dates with missing records, she logged in successfully within 30 minutes before the first gap on every one of those dates, and on the quiet May 30 holiday her single login came 28 minutes before that day's only missing record.
 
 The agent's take:
 - Agent's answer: [paste it]
