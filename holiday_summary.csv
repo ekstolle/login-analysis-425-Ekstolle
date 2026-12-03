@@ -1,0 +1,5 @@
+Holiday,Date,Weekday,ActualAttempts,BaselineAvgAttempts,BaselineDays,BaselineDates,ActualAsPctOfBaseline,MedianSundayAttempts,FailedAttempts,FailureRatePct,DistinctUsernames,TopUserName,TopUserAttempts,TopUserFailed,TopCountry,TopCountryAttempts,NonUSAttempts
+Memorial Day,2022-05-30,Monday,164,8221.88,8,2022-05-02 2022-05-09 2022-05-16 2022-05-23 2022-06-06 2022-06-13 2022-06-20 2022-06-27,1.99,703.0,30,18.29,114,JMace47,6,1,United States,164,0
+Independence Day,2022-07-04,Monday,8533,8218.38,8,2022-06-06 2022-06-13 2022-06-20 2022-06-27 2022-07-11 2022-07-18 2022-07-25 2022-08-01,103.83,703.0,8458,99.12,73,EJeanneau51,8445,8444,North Korea,8444,8444
+Labor Day,2022-09-05,Monday,169,7943.0,8,2022-08-08 2022-08-15 2022-08-22 2022-08-29 2022-09-12 2022-09-19 2022-09-26 2022-10-03,2.13,703.0,30,17.75,119,SBenito53,5,1,United States,169,0
+Thanksgiving,2022-11-24,Thursday,180,8453.0,4,2022-10-27 2022-11-03 2022-11-10 2022-11-17,2.13,703.0,41,22.78,124,GWhitelock12,5,1,United States,180,0

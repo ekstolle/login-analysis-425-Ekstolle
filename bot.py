@@ -173,7 +173,7 @@ def md_table(df: pd.DataFrame) -> list[str]:
         if isinstance(v, pd.Timestamp):
             return f"{v:%Y-%m-%d}"
         if isinstance(v, float):
-            return f"{v:.4f}"
+            return f"{v:,.2f}"
         if isinstance(v, int) or hasattr(v, "dtype"):
             return f"{v:,}"
         return str(v)
@@ -520,6 +520,125 @@ def section_part4(logins: pd.DataFrame, employees: pd.DataFrame) -> list[str]:
     return lines
 
 
+HOLIDAYS = {
+    "Memorial Day": pd.Timestamp("2022-05-30"),
+    "Independence Day": pd.Timestamp("2022-07-04"),
+    "Labor Day": pd.Timestamp("2022-09-05"),
+    "Thanksgiving": pd.Timestamp("2022-11-24"),
+}
+BASELINE_WEEKS = 4  # same weekday, up to 4 weeks before and 4 weeks after
+
+
+def holiday_summary(logins: pd.DataFrame) -> pd.DataFrame:
+    """Holiday attempts vs. a baseline of the same weekday in nearby non-holiday weeks.
+
+    Baseline = average attempts on the same weekday in the 4 weeks before and 4 weeks
+    after, skipping other holidays and any dates outside the log's range. Using the same
+    weekday controls for the weekday/weekend pattern seen in Part 2.
+    """
+    daily = logins.groupby("Date").size()
+    first, last = daily.index.min(), daily.index.max()
+    holiday_dates = set(HOLIDAYS.values())
+    sundays = daily[daily.index.dayofweek == 6]
+
+    rows = []
+    for name, day in HOLIDAYS.items():
+        comparison = [
+            day + pd.Timedelta(weeks=k)
+            for k in [*range(-BASELINE_WEEKS, 0), *range(1, BASELINE_WEEKS + 1)]
+        ]
+        comparison = [d for d in comparison if first <= d <= last and d not in holiday_dates]
+        baseline = daily.reindex(comparison).mean()
+
+        today = logins[logins["Date"] == day]
+        actual = len(today)
+        by_user = today["UserName"].value_counts()
+        by_country = today["Country"].value_counts()
+        top_user = by_user.index[0] if actual else None
+        top_country = by_country.index[0] if actual else None
+        rows.append({
+            "Holiday": name,
+            "Date": day.strftime("%Y-%m-%d"),
+            "Weekday": day.day_name(),
+            "ActualAttempts": actual,
+            "BaselineAvgAttempts": round(baseline, 2),
+            "BaselineDays": len(comparison),
+            "BaselineDates": " ".join(d.strftime("%Y-%m-%d") for d in comparison),
+            "ActualAsPctOfBaseline": round(actual / baseline * 100, 2),
+            "MedianSundayAttempts": float(sundays.median()),
+            "FailedAttempts": int((today["LoginSuccess"] == "Failure").sum()),
+            "FailureRatePct": round((today["LoginSuccess"] == "Failure").mean() * 100, 2) if actual else None,
+            "DistinctUsernames": today["UserName"].nunique(),
+            "TopUserName": top_user,
+            "TopUserAttempts": int(by_user.iloc[0]) if actual else None,
+            "TopUserFailed": int((today[today["UserName"] == top_user]["LoginSuccess"] == "Failure").sum()) if actual else None,
+            "TopCountry": top_country,
+            "TopCountryAttempts": int(by_country.iloc[0]) if actual else None,
+            "NonUSAttempts": int((today["Country"] != "United States").sum()),
+        })
+    return pd.DataFrame(rows)
+
+
+def chart_holidays(summary: pd.DataFrame) -> str:
+    """Grouped bars: actual holiday attempts next to the same-weekday baseline."""
+    CHARTS.mkdir(exist_ok=True)
+    path = CHARTS / "holiday_logins_vs_baseline.png"
+    x = range(len(summary))
+    width = 0.36
+
+    fig, ax = plt.subplots(figsize=(8, 4.5), dpi=150)
+    ax.bar([i - width / 2 - 0.01 for i in x], summary["BaselineAvgAttempts"], width,
+           color=CHART_BLUE, label="Baseline: same weekday, nearby weeks (avg)", zorder=2)
+    ax.bar([i + width / 2 + 0.01 for i in x], summary["ActualAttempts"], width,
+           color=CHART_ORANGE, label="Actual on the holiday", zorder=2)
+    for i, actual in zip(x, summary["ActualAttempts"]):
+        ax.text(i + width / 2 + 0.01, actual + 120, f"{actual:,}", ha="center",
+                fontsize=8, color=TEXT_SECONDARY)
+    ax.set_xticks(list(x))
+    ax.set_xticklabels([f"{h}\n{d}" for h, d in zip(summary["Holiday"], summary["Date"])])
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_ylabel("Login attempts", color=TEXT_SECONDARY)
+    ax.set_title("Holiday login attempts vs. baseline", loc="left",
+                 color=TEXT_PRIMARY, fontsize=13, pad=12)
+    ax.grid(axis="y", color=GRID_GRAY, linewidth=0.8, zorder=0)
+    ax.tick_params(colors=TEXT_SECONDARY, length=0)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(TEXT_SECONDARY)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.18), ncol=2, frameon=False,
+              fontsize=8, labelcolor=TEXT_SECONDARY)
+    fig.tight_layout()
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
+    return path.relative_to(ROOT).as_posix()
+
+
+def section_part5(logins: pd.DataFrame) -> list[str]:
+    """Part 5: holiday logins vs. expectation."""
+    summary = holiday_summary(logins)
+    summary.to_csv(ROOT / "holiday_summary.csv", index=False)
+    chart = chart_holidays(summary)
+    shown = summary[["Holiday", "Date", "Weekday", "ActualAttempts", "BaselineAvgAttempts",
+                     "ActualAsPctOfBaseline", "FailureRatePct", "DistinctUsernames",
+                     "TopUserName", "TopUserAttempts", "TopCountry", "NonUSAttempts"]]
+    return [
+        "## Part 5 — Holidays",
+        "",
+        "**Expectation:** the company is closed, so attempts should be far below a normal "
+        "working day. **Baseline:** the average number of attempts on the same weekday in the "
+        f"{BASELINE_WEEKS} weeks before and {BASELINE_WEEKS} weeks after each holiday (other "
+        "holidays and dates outside the log are skipped; Thanksgiving has only the 4 weeks "
+        "before, because the log ends 2022-11-30). For reference, the median Sunday has "
+        f"{summary['MedianSundayAttempts'].iloc[0]:,.0f} attempts. Full detail, including the "
+        "baseline dates used, is in `holiday_summary.csv`.",
+        "",
+        *md_table(shown),
+        "",
+        f"![Holiday login attempts vs. baseline]({chart})",
+        "",
+    ]
+
+
 def main() -> None:
     logins = load_logins()
     employees = load_employees()
@@ -536,6 +655,7 @@ def main() -> None:
     lines += section_login_summary(logins, employees)
     lines += section_part3(logins, employees)
     lines += section_part4(logins, employees)
+    lines += section_part5(logins)
 
     FACTS.write_text("\n".join(lines))
     print(f"Wrote {FACTS}")

@@ -242,3 +242,16 @@ Usernames active on all 13 gap dates: **1**.
 | 5214711 | RGiannoni72 | 15:03:03 | Success | Utah |
 | 5214712 | DCristoferi98 | 15:06:30 | Success | Illinois |
 | 5214714 | LMeers5 | 15:13:53 | Success | Illinois |
+
+## Part 5 — Holidays
+
+**Expectation:** the company is closed, so attempts should be far below a normal working day. **Baseline:** the average number of attempts on the same weekday in the 4 weeks before and 4 weeks after each holiday (other holidays and dates outside the log are skipped; Thanksgiving has only the 4 weeks before, because the log ends 2022-11-30). For reference, the median Sunday has 703 attempts. Full detail, including the baseline dates used, is in `holiday_summary.csv`.
+
+| Holiday | Date | Weekday | ActualAttempts | BaselineAvgAttempts | ActualAsPctOfBaseline | FailureRatePct | DistinctUsernames | TopUserName | TopUserAttempts | TopCountry | NonUSAttempts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Memorial Day | 2022-05-30 | Monday | 164 | 8,221.88 | 1.99 | 18.29 | 114 | JMace47 | 6 | United States | 0 |
+| Independence Day | 2022-07-04 | Monday | 8,533 | 8,218.38 | 103.83 | 99.12 | 73 | EJeanneau51 | 8,445 | North Korea | 8,444 |
+| Labor Day | 2022-09-05 | Monday | 169 | 7,943.00 | 2.13 | 17.75 | 119 | SBenito53 | 5 | United States | 0 |
+| Thanksgiving | 2022-11-24 | Thursday | 180 | 8,453.00 | 2.13 | 22.78 | 124 | GWhitelock12 | 5 | United States | 0 |
+
+![Holiday login attempts vs. baseline](charts/holiday_logins_vs_baseline.png)
