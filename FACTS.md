@@ -29,3 +29,27 @@ Analysis date ("today"): 2022-12-01
 | Latest start date | 2022-02-22 |
 | Terminated (EndDate filled in) | 1,005 |
 | Still employed (EndDate blank) | 469 |
+
+## Part 2 — Login summary
+
+| Measure | Value |
+|---|---|
+| a. Total login attempts | 1,292,180 |
+| b. Failed attempts, % of all attempts | 19.85% (256,435 failures) |
+| d. Average attempts per employee per active day | 19.68 |
+
+For d: only usernames found in `employee_data.csv` are counted (inner join). Those employees made 1,290,903 attempts across 65,604 employee-days with at least one attempt; 471 employees appear in the log.
+
+### c. Login attempts by day of week
+
+| Day | Attempts | % of all attempts |
+|---|---|---|
+| Monday | 235,521 | 18.23% |
+| Tuesday | 252,117 | 19.51% |
+| Wednesday | 249,695 | 19.32% |
+| Thursday | 232,287 | 17.98% |
+| Friday | 240,374 | 18.60% |
+| Saturday | 59,952 | 4.64% |
+| Sunday | 22,234 | 1.72% |
+
+![Login attempts by day of week](charts/logins_by_day_of_week.png)
