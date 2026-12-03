@@ -1,8 +1,10 @@
-"""Login analysis audit bot.
+COURSE = "425"       # or "625" — your actual course number
+NETID = "ekstolle"   # your actual NetID
 
-Reads the authentication log and employee list, runs rule-based tests,
-and regenerates FACTS.md from scratch on every run. Never hand-edit FACTS.md.
-"""
+# Login analysis audit bot.
+#
+# Reads the authentication log and employee list, runs rule-based tests,
+# and regenerates FACTS.md from scratch on every run. Never hand-edit FACTS.md.
 
 from pathlib import Path
 
