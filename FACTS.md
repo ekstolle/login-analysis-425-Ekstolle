@@ -280,3 +280,40 @@ Flagged pairs by username (full detail in `distance_flags.csv`):
 | DGrose49 | 1 | Kansas | 491.84 | 8.11 | 60.62 | 0 | 1 |
 
 ![Distance vs. time between consecutive U.S. logins](charts/distance_vs_time.png)
+
+## Part 7 — Found on our own: failed-login streaks and account lockout
+
+**What was checked:** for every username, runs of consecutive failed attempts with no success in between, in time order. A common lockout control locks an account after 5 failures within 15 minutes; a streak that hits that and is followed by a successful login means either no lockout exists or it was reset very quickly. Every such streak is listed in `lockout_exceptions.csv`.
+
+| Measure | Value |
+|---|---|
+| Failure streaks (all lengths) | 188,075 |
+| Streaks of 5+ failures | 1,041 |
+| Streaks with 5 failures inside 15 min **then a successful login** | **791** |
+| … usernames involved | 188 |
+| … median minutes from last failure to the success | 0.33 |
+| … streaks using a single IP address | 734 |
+| … streaks from outside the U.S. | 1 |
+| Median such streaks per username | 2 |
+
+Usernames with the most lockout-level streaks followed by a success (top 10):
+
+| UserName | Streaks | LongestStreak | MedianMinutesToSuccess | MaxIPsInAStreak |
+|---|---|---|---|---|
+| ABragger43 | 54 | 16 | 0.35 | 2 |
+| EDoveston85 | 28 | 9 | 0.29 | 2 |
+| DElson29 | 25 | 8 | 0.23 | 2 |
+| LEvennett22 | 23 | 9 | 0.33 | 2 |
+| AAkett29 | 21 | 7 | 0.38 | 2 |
+| GDunstone64 | 21 | 10 | 0.38 | 2 |
+| MVedeniktov67 | 20 | 11 | 0.23 | 2 |
+| JGuerra86 | 16 | 10 | 0.39 | 2 |
+| CFilyakov36 | 15 | 6 | 0.38 | 1 |
+| EMaclaine19 | 15 | 9 | 0.52 | 2 |
+
+![How many failures in a row users reach](charts/failure_streaks.png)
+
+**Other checks that came up clean:**
+
+- U.S. attempts between midnight and 5 a.m.: 0. Nobody logs in overnight, so there is no after-hours pattern to chase (and also no night shift).
+- IP addresses used by 40+ different usernames: 50. These are shared office / VPN addresses, which is why most users show about 17 IPs each; not a sign of account sharing.

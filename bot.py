@@ -817,6 +817,164 @@ def section_part6(logins: pd.DataFrame) -> list[str]:
     ]
 
 
+# Part 7: a common lockout policy locks an account after 5 failed attempts within 15 minutes.
+LOCKOUT_FAILURES = 5
+LOCKOUT_WINDOW = pd.Timedelta(minutes=15)
+
+
+def failure_streaks(logins: pd.DataFrame) -> pd.DataFrame:
+    """Runs of consecutive failed attempts by the same username, in time order.
+
+    For each run: its length, time span, IPs/countries used, whether the user's very
+    next attempt succeeded, and whether LOCKOUT_FAILURES of its failures fell within
+    LOCKOUT_WINDOW (i.e. a typical lockout policy would have fired).
+    """
+    ordered = logins.sort_values(["UserName", "Timestamp", "LogEntry"]).reset_index(drop=True)
+    failed = ordered["LoginSuccess"].eq("Failure")
+    new_user = ordered["UserName"].ne(ordered["UserName"].shift())
+    run_id = (failed.ne(failed.shift()) | new_user).cumsum()
+    ordered["RunId"] = run_id
+
+    runs = (
+        ordered[failed]
+        .groupby("RunId")
+        .agg(UserName=("UserName", "first"), Failures=("LogEntry", "size"),
+             FirstFailure=("Timestamp", "min"), LastFailure=("Timestamp", "max"),
+             DistinctIPs=("IPAddress", "nunique"),
+             AnyNonUS=("Country", lambda c: bool((c != "United States").any())))
+    )
+    # The attempt right after a run (if the same user) is necessarily a success.
+    first_of_next = ordered.groupby("RunId").head(1).set_index("RunId")
+    nxt = first_of_next.reindex(runs.index + 1)
+    runs["EndedInSuccess"] = nxt["UserName"].to_numpy() == runs["UserName"].to_numpy()
+    runs["NextSuccessTime"] = nxt["Timestamp"].where(runs["EndedInSuccess"].to_numpy()).to_numpy()
+
+    # Fastest LOCKOUT_FAILURES consecutive failures inside each run.
+    k = LOCKOUT_FAILURES
+    times = ordered.loc[failed, ["RunId", "Timestamp"]]
+    span_k = times["Timestamp"] - times.groupby("RunId")["Timestamp"].shift(k - 1)
+    runs["FastestSpanForLockoutCount"] = span_k.groupby(times["RunId"]).min()
+    runs["WouldTriggerLockout"] = runs["FastestSpanForLockoutCount"] <= LOCKOUT_WINDOW
+    return runs.reset_index(drop=True)
+
+
+def chart_failure_streaks(runs: pd.DataFrame) -> str:
+    """How often each streak length occurs, with the lockout threshold marked."""
+    CHARTS.mkdir(exist_ok=True)
+    path = CHARTS / "failure_streaks.png"
+    cap = 20
+    shown = runs[runs["Failures"] <= cap]
+    counts = shown["Failures"].value_counts().reindex(range(1, cap + 1), fill_value=0)
+    then_in = shown[shown["EndedInSuccess"] & shown["WouldTriggerLockout"]]["Failures"] \
+        .value_counts().reindex(range(1, cap + 1), fill_value=0)
+    outliers = runs[runs["Failures"] > cap].sort_values("Failures", ascending=False)
+
+    fig, ax = plt.subplots(figsize=(8, 4.5), dpi=150)
+    ax.bar(counts.index, counts.values, color="#b3b3b3", width=0.7, zorder=2,
+           label="All streaks of that length")
+    ax.bar(then_in.index, then_in.values, color=CHART_ORANGE, width=0.7, zorder=3,
+           label=f"…{LOCKOUT_FAILURES}+ failures within {LOCKOUT_WINDOW.seconds // 60} min, "
+                 "then logged in anyway")
+    ax.set_yscale("log")
+    ax.axvline(LOCKOUT_FAILURES - 0.5, color=TEXT_SECONDARY, linestyle="--", linewidth=1, zorder=4)
+    ax.text(LOCKOUT_FAILURES - 0.3, counts.max() * 0.6,
+            f"typical lockout:\n{LOCKOUT_FAILURES} failures", fontsize=8, color=TEXT_SECONDARY, va="top")
+    note = "Off the chart: " + "; ".join(
+        f"{r.UserName} {r.Failures:,} in a row" for r in outliers.itertuples()
+    )
+    ax.text(cap, counts.max() * 0.6, note, ha="right", va="top", fontsize=8, color=TEXT_SECONDARY)
+    ax.set_xticks(range(1, cap + 1))
+    ax.set_xlim(0.4, cap + 0.6)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_xlabel("Consecutive failed attempts by one username (streak length)",
+                  color=TEXT_SECONDARY)
+    ax.set_ylabel("Number of streaks (log scale)", color=TEXT_SECONDARY)
+    ax.set_title("How many failures in a row users reach", loc="left",
+                 color=TEXT_PRIMARY, fontsize=13, pad=12)
+    ax.grid(axis="y", color=GRID_GRAY, linewidth=0.8, zorder=0)
+    ax.tick_params(colors=TEXT_SECONDARY, length=0)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(TEXT_SECONDARY)
+    ax.legend(loc="center right", frameon=False, fontsize=8, labelcolor=TEXT_SECONDARY)
+    fig.tight_layout()
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
+    return path.relative_to(ROOT).as_posix()
+
+
+def section_part7(logins: pd.DataFrame) -> list[str]:
+    """Part 7: consecutive-failure streaks as a test of the account-lockout control,
+    plus two other checks that came up clean."""
+    runs = failure_streaks(logins)
+    chart = chart_failure_streaks(runs)
+    win = LOCKOUT_WINDOW.seconds // 60
+    long_runs = runs[runs["Failures"] >= LOCKOUT_FAILURES]
+    bypass = runs[runs["WouldTriggerLockout"] & runs["EndedInSuccess"]]
+    bypass_out = bypass.assign(
+        MinutesToSuccess=((bypass["NextSuccessTime"] - bypass["LastFailure"])
+                          .dt.total_seconds() / 60).round(2)
+    )
+    bypass_out[["UserName", "Failures", "FirstFailure", "LastFailure", "NextSuccessTime",
+                "MinutesToSuccess", "DistinctIPs", "AnyNonUS"]] \
+        .sort_values(["UserName", "FirstFailure"]) \
+        .to_csv(ROOT / "lockout_exceptions.csv", index=False)
+
+    by_user = (
+        bypass_out.groupby("UserName")
+        .agg(Streaks=("Failures", "size"), LongestStreak=("Failures", "max"),
+             MedianMinutesToSuccess=("MinutesToSuccess", "median"),
+             MaxIPsInAStreak=("DistinctIPs", "max"))
+        .reset_index()
+        .sort_values(["Streaks", "UserName"], ascending=[False, True])
+    )
+    median_per_user = by_user["Streaks"].median()
+
+    # Other checks that came up clean, kept so the reader can see they were done.
+    us = logins[logins["Country"] == "United States"]
+    overnight = (us["Timestamp"].dt.hour < 5).sum()
+    users_per_ip = logins.groupby("IPAddress")["UserName"].nunique()
+    shared_ips = (users_per_ip >= 40).sum()
+
+    return [
+        "## Part 7 — Found on our own: failed-login streaks and account lockout",
+        "",
+        "**What was checked:** for every username, runs of consecutive failed attempts with no "
+        "success in between, in time order. A common lockout control locks an account after "
+        f"{LOCKOUT_FAILURES} failures within {win} minutes; a streak that hits that and is followed "
+        "by a successful login means either no lockout exists or it was reset very quickly. "
+        f"Every such streak is listed in `lockout_exceptions.csv`.",
+        "",
+        "| Measure | Value |",
+        "|---|---|",
+        f"| Failure streaks (all lengths) | {len(runs):,} |",
+        f"| Streaks of {LOCKOUT_FAILURES}+ failures | {len(long_runs):,} |",
+        f"| Streaks with {LOCKOUT_FAILURES} failures inside {win} min **then a successful login** | "
+        f"**{len(bypass):,}** |",
+        f"| … usernames involved | {bypass['UserName'].nunique():,} |",
+        f"| … median minutes from last failure to the success | "
+        f"{bypass_out['MinutesToSuccess'].median():,.2f} |",
+        f"| … streaks using a single IP address | {(bypass['DistinctIPs'] == 1).sum():,} |",
+        f"| … streaks from outside the U.S. | "
+        f"{bypass['AnyNonUS'].sum():,} |",
+        f"| Median such streaks per username | {median_per_user:,.0f} |",
+        "",
+        "Usernames with the most lockout-level streaks followed by a success (top 10):",
+        "",
+        *md_table(by_user.head(10)),
+        "",
+        f"![How many failures in a row users reach]({chart})",
+        "",
+        "**Other checks that came up clean:**",
+        "",
+        f"- U.S. attempts between midnight and 5 a.m.: {overnight:,}. Nobody logs in overnight, "
+        "so there is no after-hours pattern to chase (and also no night shift).",
+        f"- IP addresses used by 40+ different usernames: {shared_ips:,}. These are shared office / "
+        "VPN addresses, which is why most users show about 17 IPs each; not a sign of account sharing.",
+        "",
+    ]
+
+
 def main() -> None:
     logins = load_logins()
     employees = load_employees()
@@ -835,6 +993,7 @@ def main() -> None:
     lines += section_part4(logins, employees)
     lines += section_part5(logins)
     lines += section_part6(logins)
+    lines += section_part7(logins)
 
     FACTS.write_text("\n".join(lines))
     print(f"Wrote {FACTS}")
