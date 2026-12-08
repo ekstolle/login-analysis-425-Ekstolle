@@ -255,3 +255,28 @@ Usernames active on all 13 gap dates: **1**.
 | Thanksgiving | 2022-11-24 | Thursday | 180 | 8,453.00 | 2.13 | 22.78 | 124 | GWhitelock12 | 5 | United States | 0 |
 
 ![Holiday login attempts vs. baseline](charts/holiday_logins_vs_baseline.png)
+
+## Part 6 — Travel distance
+
+**Method:** U.S. logins only. Each login is paired with the same username's previous U.S. login (by timestamp). Distance is the great-circle (haversine) distance between the two latitude/longitude points, in miles; implied speed is distance ÷ hours elapsed.
+
+**Expectation:** a person can drive about 60 mph door to door and fly about 500 mph. Moves under 100 miles are expected: IP-based locations are approximate and people commute. **A pair is flagged** when the two logins are at least 100 miles apart **and** the implied speed is over 60 mph (the user would have had to fly), or over 500 mph / zero elapsed time (physically impossible).
+
+| Measure | Value |
+|---|---|
+| Consecutive U.S. login pairs examined | 1,281,988 |
+| Pairs 100+ miles apart | 952 |
+| … of which involve the (38.0, -97.0) default U.S. point | 660 |
+| Fastest implied speed of any pair | 219.44 mph |
+| **Flagged pairs** | **47** |
+| **Flagged pairs on the same day** | **0** |
+| Flagged as physically impossible (>500 mph) | 0 |
+
+Flagged pairs by username (full detail in `distance_flags.csv`):
+
+| UserName | FlaggedPairs | States | MedianMiles | MinHours | MaxMPH | SameDayPairs | UsesDefaultUSPoint |
+|---|---|---|---|---|---|---|---|
+| MPiddlesden66 | 46 | California, Illinois | 1,782.38 | 8.12 | 219.44 | 0 | 0 |
+| DGrose49 | 1 | Kansas | 491.84 | 8.11 | 60.62 | 0 | 1 |
+
+![Distance vs. time between consecutive U.S. logins](charts/distance_vs_time.png)

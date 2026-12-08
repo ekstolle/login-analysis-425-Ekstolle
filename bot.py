@@ -12,6 +12,7 @@ import matplotlib
 
 matplotlib.use("Agg")  # write image files only; no screen needed
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
@@ -639,6 +640,183 @@ def section_part5(logins: pd.DataFrame) -> list[str]:
     ]
 
 
+# Part 6 thresholds.
+EARTH_RADIUS_MILES = 3958.8
+MIN_FLAG_MILES = 100    # below this, IP-based location error and local commuting explain the move
+MAX_DRIVE_MPH = 60      # faster than this, door to door, means the user could not have driven
+FLIGHT_MPH = 500        # roughly airliner cruising speed; above this is physically impossible
+# IP-geolocation "country-level only" default point (geographic center of the contiguous U.S.).
+DEFAULT_US_POINT = (38.0, -97.0)
+
+
+def haversine_miles(lat1, lon1, lat2, lon2):
+    """Great-circle distance in miles between two latitude/longitude points (vectorized)."""
+    lat1, lon1, lat2, lon2 = (np.radians(v) for v in (lat1, lon1, lat2, lon2))
+    a = (np.sin((lat2 - lat1) / 2) ** 2
+         + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2)
+    return 2 * EARTH_RADIUS_MILES * np.arcsin(np.sqrt(a))
+
+
+def consecutive_us_pairs(logins: pd.DataFrame) -> pd.DataFrame:
+    """Each U.S. login paired with the same username's previous U.S. login."""
+    us = logins[logins["Country"] == "United States"].sort_values(
+        ["UserName", "Timestamp", "LogEntry"]
+    )
+    cols = ["LogEntry", "Timestamp", "LoginSuccess", "IPAddress", "Latitude", "Longitude", "State"]
+    prev = us.groupby("UserName")[cols].shift()
+    pairs = pd.concat(
+        [us[["UserName"]],
+         prev.add_prefix("Prev"),
+         us[cols]],
+        axis=1,
+    ).dropna(subset=["PrevLogEntry"])
+    pairs["PrevLogEntry"] = pairs["PrevLogEntry"].astype(int)
+    pairs["DistanceMiles"] = haversine_miles(
+        pairs["PrevLatitude"], pairs["PrevLongitude"], pairs["Latitude"], pairs["Longitude"]
+    )
+    pairs["HoursElapsed"] = (pairs["Timestamp"] - pairs["PrevTimestamp"]).dt.total_seconds() / 3600
+    # Null, not infinity, when two logins share a timestamp; distance is what matters then.
+    pairs["ImpliedMPH"] = pairs["DistanceMiles"] / pairs["HoursElapsed"].where(pairs["HoursElapsed"] > 0)
+    pairs["SameDay"] = pairs["Timestamp"].dt.date == pairs["PrevTimestamp"].dt.date
+    at_default = lambda lat, lon: (lat == DEFAULT_US_POINT[0]) & (lon == DEFAULT_US_POINT[1])
+    pairs["UsesDefaultUSPoint"] = (
+        at_default(pairs["PrevLatitude"], pairs["PrevLongitude"])
+        | at_default(pairs["Latitude"], pairs["Longitude"])
+    )
+    return pairs
+
+
+def distance_flags(pairs: pd.DataFrame) -> pd.DataFrame:
+    """Pairs at least MIN_FLAG_MILES apart that would need more than MAX_DRIVE_MPH to cover."""
+    flagged = pairs[
+        (pairs["DistanceMiles"] >= MIN_FLAG_MILES)
+        & ((pairs["ImpliedMPH"] > MAX_DRIVE_MPH) | pairs["ImpliedMPH"].isna())
+    ].copy()
+    flagged["FlagReason"] = np.where(
+        flagged["ImpliedMPH"].isna() | (flagged["ImpliedMPH"] > FLIGHT_MPH),
+        f"faster than {FLIGHT_MPH} mph: not physically possible",
+        f"over {MAX_DRIVE_MPH} mph across {MIN_FLAG_MILES}+ miles: would require a flight",
+    )
+    out = flagged.rename(columns={
+        "PrevTimestamp": "PrevLoginTime", "Timestamp": "LoginTime",
+        "PrevLoginSuccess": "PrevLoginSuccess", "PrevState": "PrevState",
+    })[[
+        "UserName",
+        "PrevLogEntry", "PrevLoginTime", "PrevState", "PrevLatitude", "PrevLongitude",
+        "PrevIPAddress", "PrevLoginSuccess",
+        "LogEntry", "LoginTime", "State", "Latitude", "Longitude", "IPAddress", "LoginSuccess",
+        "DistanceMiles", "HoursElapsed", "ImpliedMPH", "SameDay", "UsesDefaultUSPoint",
+        "FlagReason",
+    ]]
+    out[["DistanceMiles", "HoursElapsed", "ImpliedMPH"]] = (
+        out[["DistanceMiles", "HoursElapsed", "ImpliedMPH"]].round(2)
+    )
+    return out.sort_values(["UserName", "LogEntry"]).reset_index(drop=True)
+
+
+def chart_distance(pairs: pd.DataFrame, flags: pd.DataFrame) -> str:
+    """Distance vs. hours elapsed for every 100+ mile pair, flagged pairs in orange,
+    with lines showing what 60 mph (driving) and 500 mph (flying) would allow."""
+    CHARTS.mkdir(exist_ok=True)
+    path = CHARTS / "distance_vs_time.png"
+    long_moves = pairs[pairs["DistanceMiles"] >= MIN_FLAG_MILES]
+    flagged_ids = set(flags["LogEntry"])
+    ordinary = long_moves[~long_moves["LogEntry"].isin(flagged_ids)]
+    x_max = 48
+
+    fig, ax = plt.subplots(figsize=(8, 5), dpi=150)
+    ax.scatter(ordinary["HoursElapsed"].clip(upper=x_max), ordinary["DistanceMiles"],
+               s=14, color="#b3b3b3", alpha=0.6, linewidths=0, zorder=2,
+               label=f"Not flagged ({len(ordinary):,} pairs {MIN_FLAG_MILES}+ mi apart)")
+    ax.scatter(flags["HoursElapsed"], flags["DistanceMiles"], s=28, color=CHART_ORANGE,
+               edgecolors="white", linewidths=0.8, zorder=3,
+               label=f"Flagged ({len(flags):,} pairs)")
+    hours = np.linspace(0, x_max, 200)
+    for mph, style in ((MAX_DRIVE_MPH, "--"), (FLIGHT_MPH, ":")):
+        ax.plot(hours, hours * mph, style, color=TEXT_SECONDARY, linewidth=1, zorder=1)
+    ax.text(30.5, 1560, f"{MAX_DRIVE_MPH} mph (driving limit)", fontsize=8, color=TEXT_SECONDARY)
+    ax.text(4.2, 1950, f"{FLIGHT_MPH} mph (flying limit)", fontsize=8, color=TEXT_SECONDARY)
+    ax.set_xlim(0, x_max)
+    ax.set_ylim(0, 2100)
+    ax.set_xticks(range(0, x_max + 1, 6))
+    ax.set_xlabel(f"Hours since the user's previous U.S. login (pairs over {x_max} h shown at {x_max})",
+                  color=TEXT_SECONDARY)
+    ax.set_ylabel("Miles between the two logins", color=TEXT_SECONDARY)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_title("Distance vs. time between consecutive U.S. logins", loc="left",
+                 color=TEXT_PRIMARY, fontsize=13, pad=12)
+    ax.grid(color=GRID_GRAY, linewidth=0.8, zorder=0)
+    ax.tick_params(colors=TEXT_SECONDARY, length=0)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(TEXT_SECONDARY)
+    ax.legend(loc="center right", frameon=False, fontsize=8, labelcolor=TEXT_SECONDARY)
+    fig.tight_layout()
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
+    return path.relative_to(ROOT).as_posix()
+
+
+def section_part6(logins: pd.DataFrame) -> list[str]:
+    """Part 6: consecutive U.S. logins too far apart for the time between them."""
+    pairs = consecutive_us_pairs(logins)
+    flags = distance_flags(pairs)
+    flags.to_csv(ROOT / "distance_flags.csv", index=False)
+    chart = chart_distance(pairs, flags)
+
+    long_moves = pairs[pairs["DistanceMiles"] >= MIN_FLAG_MILES]
+    by_user = (
+        flags.groupby("UserName")
+        .agg(FlaggedPairs=("LogEntry", "size"),
+             States=("State", lambda s: ", ".join(sorted(set(s) | set(flags.loc[s.index, "PrevState"])))),
+             MedianMiles=("DistanceMiles", "median"),
+             MinHours=("HoursElapsed", "min"),
+             MaxMPH=("ImpliedMPH", "max"),
+             SameDayPairs=("SameDay", "sum"),
+             UsesDefaultUSPoint=("UsesDefaultUSPoint", "sum"))
+        .reset_index()
+        .sort_values("FlaggedPairs", ascending=False)
+    )
+    by_user["SameDayPairs"] = by_user["SameDayPairs"].astype(int)
+    by_user["UsesDefaultUSPoint"] = by_user["UsesDefaultUSPoint"].astype(int)
+    fastest = pairs["ImpliedMPH"].max()
+    default_long = long_moves["UsesDefaultUSPoint"].sum()
+
+    return [
+        "## Part 6 — Travel distance",
+        "",
+        "**Method:** U.S. logins only. Each login is paired with the same username's previous U.S. "
+        "login (by timestamp). Distance is the great-circle (haversine) distance between the two "
+        "latitude/longitude points, in miles; implied speed is distance ÷ hours elapsed.",
+        "",
+        f"**Expectation:** a person can drive about {MAX_DRIVE_MPH} mph door to door and fly about "
+        f"{FLIGHT_MPH} mph. Moves under {MIN_FLAG_MILES} miles are expected: IP-based locations "
+        "are approximate and people commute. **A pair is flagged** when the two logins are at least "
+        f"{MIN_FLAG_MILES} miles apart **and** the implied speed is over {MAX_DRIVE_MPH} mph "
+        "(the user would have had to fly), or over "
+        f"{FLIGHT_MPH} mph / zero elapsed time (physically impossible).",
+        "",
+        "| Measure | Value |",
+        "|---|---|",
+        f"| Consecutive U.S. login pairs examined | {len(pairs):,} |",
+        f"| Pairs {MIN_FLAG_MILES}+ miles apart | {len(long_moves):,} |",
+        f"| … of which involve the {DEFAULT_US_POINT} default U.S. point | {default_long:,} |",
+        f"| Fastest implied speed of any pair | {fastest:,.2f} mph |",
+        f"| **Flagged pairs** | **{len(flags):,}** |",
+        f"| **Flagged pairs on the same day** | **{int(flags['SameDay'].sum()):,}** |",
+        f"| Flagged as physically impossible (>{FLIGHT_MPH} mph) | "
+        f"{(flags['FlagReason'].str.startswith('faster')).sum():,} |",
+        "",
+        "Flagged pairs by username (full detail in `distance_flags.csv`):",
+        "",
+        *md_table(by_user),
+        "",
+        f"![Distance vs. time between consecutive U.S. logins]({chart})",
+        "",
+    ]
+
+
 def main() -> None:
     logins = load_logins()
     employees = load_employees()
@@ -656,6 +834,7 @@ def main() -> None:
     lines += section_part3(logins, employees)
     lines += section_part4(logins, employees)
     lines += section_part5(logins)
+    lines += section_part6(logins)
 
     FACTS.write_text("\n".join(lines))
     print(f"Wrote {FACTS}")
